@@ -50,6 +50,7 @@
 
 #ifdef _WIN32
 #include <algorithm>  // for clamp
+#include <cmath>      // for abs
 #include <windows.h>  // for MSG, WM_HSCROLL (INK_MASTER: ALPS touchpad sideways scrolling)
 #undef ERROR
 #endif
@@ -302,11 +303,57 @@ void MainWindow::updateColorscheme() {
  * two-finger sideways scrolling instead of WM_MOUSEHWHEEL. GTK ignores WM_HSCROLL, so we translate it here
  * into a horizontal scroll of the main page view.
  */
+/*
+ * Smooth scrolling for those messages: each message moves a *target* position, and a frame-clock tick
+ * callback glides the view towards it (ease-out), instead of jumping a fixed distance per message.
+ */
+struct InkMasterSmoothScroll {
+    GtkWidget* scrolled = nullptr;
+    double targetH = -1;
+    double targetV = -1;
+    guint tickId = 0;
+};
+static InkMasterSmoothScroll inkMasterScroll;
+
+static double inkMasterClampToAdj(GtkAdjustment* adj, double value) {
+    double lower = gtk_adjustment_get_lower(adj);
+    double upper = std::max(lower, gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj));
+    return std::clamp(value, lower, upper);
+}
+
+static gboolean inkMasterScrollTick(GtkWidget* widget, GdkFrameClock* /*clock*/, gpointer /*data*/) {
+    auto* scrolled = GTK_SCROLLED_WINDOW(widget);
+    bool moving = false;
+    auto step = [&](GtkAdjustment* adj, double& target) {
+        if (adj == nullptr || target < 0) {
+            return;
+        }
+        double value = gtk_adjustment_get_value(adj);
+        double diff = target - value;
+        if (std::abs(diff) < 0.5) {
+            gtk_adjustment_set_value(adj, target);
+            target = -1;
+            return;
+        }
+        // ease-out: cover 25% of the remaining distance each frame (~60 fps)
+        gtk_adjustment_set_value(adj, value + diff * 0.25);
+        moving = true;
+    };
+    step(gtk_scrolled_window_get_hadjustment(scrolled), inkMasterScroll.targetH);
+    step(gtk_scrolled_window_get_vadjustment(scrolled), inkMasterScroll.targetV);
+    if (!moving) {
+        inkMasterScroll.tickId = 0;
+        return G_SOURCE_REMOVE;
+    }
+    return G_SOURCE_CONTINUE;
+}
+
 static GdkFilterReturn inkMasterHScrollFilter(GdkXEvent* xevent, GdkEvent* /*event*/, gpointer data) {
     auto* msg = static_cast<MSG*>(xevent);
     if (msg == nullptr || (msg->message != WM_HSCROLL && msg->message != WM_VSCROLL)) {
         return GDK_FILTER_CONTINUE;
     }
+    auto* scrolledWidget = GTK_WIDGET(data);
     auto* scrolled = GTK_SCROLLED_WINDOW(data);
     bool horizontal = msg->message == WM_HSCROLL;
     GtkAdjustment* adj = horizontal ? gtk_scrolled_window_get_hadjustment(scrolled) :
@@ -315,28 +362,34 @@ static GdkFilterReturn inkMasterHScrollFilter(GdkXEvent* xevent, GdkEvent* /*eve
         return GDK_FILTER_CONTINUE;
     }
     double pageSize = gtk_adjustment_get_page_size(adj);
-    double step = std::max(40.0, pageSize * 0.06);
-    double page = std::max(step, pageSize * 0.8);
-    double value = gtk_adjustment_get_value(adj);
+    double lineStep = std::max(18.0, pageSize * 0.035);
+    double pageStep = std::max(lineStep, pageSize * 0.8);
+    double delta = 0;
     switch (LOWORD(msg->wParam)) {
         case SB_LINELEFT:  // == SB_LINEUP
-            value -= step;
+            delta = -lineStep;
             break;
         case SB_LINERIGHT:  // == SB_LINEDOWN
-            value += step;
+            delta = lineStep;
             break;
         case SB_PAGELEFT:
-            value -= page;
+            delta = -pageStep;
             break;
         case SB_PAGERIGHT:
-            value += page;
+            delta = pageStep;
             break;
         default:
             return GDK_FILTER_REMOVE;  // thumb tracking, end-scroll, ... nothing to do
     }
-    double lower = gtk_adjustment_get_lower(adj);
-    double upper = std::max(lower, gtk_adjustment_get_upper(adj) - pageSize);
-    gtk_adjustment_set_value(adj, std::clamp(value, lower, upper));
+
+    double& target = horizontal ? inkMasterScroll.targetH : inkMasterScroll.targetV;
+    double from = target >= 0 ? target : gtk_adjustment_get_value(adj);
+    target = inkMasterClampToAdj(adj, from + delta);
+
+    if (inkMasterScroll.tickId == 0) {
+        inkMasterScroll.scrolled = scrolledWidget;
+        inkMasterScroll.tickId = gtk_widget_add_tick_callback(scrolledWidget, inkMasterScrollTick, nullptr, nullptr);
+    }
     return GDK_FILTER_REMOVE;
 }
 #endif
