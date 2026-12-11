@@ -62,6 +62,7 @@ public:
     ToolType getAction() const;
     bool getDisableDrawing() const;
     DrawingType getDrawingType() const;
+    EraserType getEraserMode() const { return eraserMode; }  // INK_MASTER
 
 private:
     ToolType action;

@@ -48,6 +48,12 @@ private:
 
     double halfEraserSize;
 
+    // INK_MASTER: last eraser position, so fast movements sweep the whole path
+    bool hasLastPos = false;
+    double lastX = 0;
+    double lastY = 0;
+    void eraseAt(Layer* l, double x, double y, Range& range);
+
 private:
     /**
      * Coefficient for adding padding to the erased sections of strokes.

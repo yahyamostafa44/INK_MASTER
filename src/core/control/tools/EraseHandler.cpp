@@ -1,5 +1,8 @@
 #include "EraseHandler.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <memory>   // for make_unique, unique_ptr
 #include <utility>  // for move
 #include <vector>   // for vector
@@ -45,20 +48,44 @@ EraseHandler::~EraseHandler() {
  */
 void EraseHandler::erase(double x, double y) {
     this->halfEraserSize = this->handler->getThickness();
-    GdkRectangle eraserRect = {gint(x - halfEraserSize), gint(y - halfEraserSize), gint(halfEraserSize * 2),
-                               gint(halfEraserSize * 2)};
 
     Range range(x, y);
 
     Layer* l = page->getSelectedLayer();
+
+    // INK_MASTER: in "delete stroke" mode, also check the points between the previous and the current
+    // eraser position. Otherwise a fast eraser movement jumps over strokes and only some get deleted.
+    if (this->handler->getEraserType() == ERASER_TYPE_DELETE_STROKE && this->hasLastPos) {
+        double dx = x - this->lastX;
+        double dy = y - this->lastY;
+        double dist = std::hypot(dx, dy);
+        double step = std::max(0.5, this->halfEraserSize);
+        int n = static_cast<int>(dist / step);
+        for (int i = 1; i <= n && i < 400; i++) {
+            double t = static_cast<double>(i) / (n + 1);
+            eraseAt(l, this->lastX + dx * t, this->lastY + dy * t, range);
+        }
+    }
+    eraseAt(l, x, y, range);
+
+    this->lastX = x;
+    this->lastY = y;
+    this->hasLastPos = true;
+
+    this->view->rerenderRange(range);
+}
+
+void EraseHandler::eraseAt(Layer* l, double x, double y, Range& range) {
+    GdkRectangle eraserRect = {gint(x - halfEraserSize), gint(y - halfEraserSize), gint(halfEraserSize * 2) + 1,
+                               gint(halfEraserSize * 2) + 1};
+    range.addPoint(x - halfEraserSize, y - halfEraserSize);
+    range.addPoint(x + halfEraserSize, y + halfEraserSize);
 
     for (Element* e: xoj::refElementContainer(l->getElements())) {
         if (e->getType() == ELEMENT_STROKE && e->intersectsArea(&eraserRect)) {
             eraseStroke(l, dynamic_cast<Stroke*>(e), x, y, range);
         }
     }
-
-    this->view->rerenderRange(range);
 }
 
 void EraseHandler::eraseStroke(Layer* l, Stroke* s, double x, double y, Range& range) {
@@ -136,6 +163,7 @@ void EraseHandler::eraseStroke(Layer* l, Stroke* s, double x, double y, Range& r
 }
 
 void EraseHandler::finalize() {
+    this->hasLastPos = false;
     if (this->eraseUndoAction) {
         this->eraseUndoAction->finalize();
         this->eraseUndoAction = nullptr;

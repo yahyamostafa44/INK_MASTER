@@ -20,6 +20,9 @@
 #include "gui/inputdevices/PositionInputData.h"  // for PositionInputData
 #include "gui/widgets/XournalWidget.h"           // for GtkXournal
 
+#include "control/settings/ButtonConfig.h"  // for ButtonConfig
+#include "control/ToolEnums.h"
+
 #include "InputContext.h"  // for InputContext
 #include "InputUtils.h"    // for InputUtils
 
@@ -193,8 +196,16 @@ auto StylusInputHandler::changeTool(InputEvent const& event) -> bool {
         toolChanged = InputUtils::applyButton(toolHandler, settings, Button::BUTTON_STYLUS_ONE);
     else if (event.deviceClass == INPUT_DEVICE_PEN && this->modifier3)
         toolChanged = InputUtils::applyButton(toolHandler, settings, Button::BUTTON_STYLUS_TWO);
-    else if (event.deviceClass == INPUT_DEVICE_ERASER)
+    else if (event.deviceClass == INPUT_DEVICE_ERASER) {
         toolChanged = InputUtils::applyButton(toolHandler, settings, Button::BUTTON_ERASER);
+        // INK_MASTER: always re-apply the configured eraser mode (e.g. "delete stroke"),
+        // even when the eraser tool was already active, so it can never fall back to the standard eraser.
+        ButtonConfig* cfg = settings->getButtonConfig(Button::BUTTON_ERASER);
+        if (cfg && cfg->getAction() == TOOL_ERASER && cfg->getEraserMode() != ERASER_TYPE_NONE &&
+            toolHandler->getToolType() == TOOL_ERASER) {
+            toolHandler->setButtonEraserType(cfg->getEraserMode(), Button::BUTTON_ERASER);
+        }
+    }
     else
         toolChanged = toolHandler->pointActiveToolToToolbarTool();
 
