@@ -1988,7 +1988,7 @@ void Control::updateWindowTitle() {
     }
     this->doc->unlock_shared();
 
-    title += " - Xournal++";
+    title += " - Ink Master";  // INK_MASTER branding
 
     gtk_window_set_title(getGtkWindow(), title.c_str());
 }

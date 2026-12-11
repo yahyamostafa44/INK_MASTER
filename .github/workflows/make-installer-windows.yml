@@ -79,13 +79,13 @@ jobs:
 
           if [ ${{ inputs.publish_portable_version }} ]; then
             mkdir portable_content/
-            mv dist "portable_content/xournalpp-$FULL_VERSION_STRING-windows-portable-$ARCH"
+            mv dist "portable_content/Ink Master"
           fi
       - name: 'Publish package'
         id: publish
         uses: actions/upload-artifact@v6
         with:
-          name: "Windows package ${{ runner.arch }} ${{ inputs.msys_package_env }}"
+          name: "Ink Master - Windows installer"
           path: "${{github.workspace}}/build/${{ steps.create-installer.outputs.artifact }}"
           compression-level: 0
           if-no-files-found: error
@@ -94,6 +94,6 @@ jobs:
         if: ${{ inputs.publish_portable_version }}
         uses: actions/upload-artifact@v6
         with:
-          name: "Windows package ${{ runner.arch }} ${{ inputs.msys_package_env }} (portable version)"
+          name: "Ink Master - Windows portable"
           path: "${{github.workspace}}/build/portable_content"
           if-no-files-found: error
