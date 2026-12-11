@@ -40,6 +40,16 @@ public:
     void show(int x, int y);
 
     /**
+     * INK_MASTER: show the toolbox (pen menu) just above/next to the given widget, e.g. a toolbar button
+     */
+    void showNearWidget(GtkWidget* widget);
+
+    /**
+     * INK_MASTER: the floating toolbox of the main window (nullptr before the main window exists)
+     */
+    static FloatingToolbox* getInstance();
+
+    /**
      * showForConfiguration
      * i.e. appear in fixed position in top left, extra space and do not hide automatically.
      */

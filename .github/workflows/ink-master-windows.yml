@@ -1,0 +1,19 @@
+# INK_MASTER: build a Windows installer + portable version on every push to the ink-master branch
+name: INK_MASTER Windows build
+
+on:
+  push:
+    branches: [ink-master]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    uses: ./.github/workflows/make-installer-windows.yml
+    with:
+      runner: windows-2022
+      displayed_name: "INK_MASTER Windows x86_64"
+      msystem: mingw64
+      msys_package_env: x86_64
+      publish_portable_version: true
+      build_type: Release
+      artifact_version_suffix: "-ink-master"

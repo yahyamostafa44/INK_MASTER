@@ -897,6 +897,43 @@ static int applib_showFloatingToolbox(lua_State* L) {
 }
 
 /**
+ * INK_MASTER: Turn pen pressure sensitivity on or off (e.g. per pen preset)
+ *
+ * @param enabled boolean
+ *
+ * Example: app.setPressureSensitivity(false)
+ */
+static int applib_setPressureSensitivity(lua_State* L) {
+    Plugin* plugin = Plugin::getPluginFromLua(L);
+    bool enabled = lua_toboolean(L, 1);
+    plugin->getControl()->getSettings()->setPressureSensitivity(enabled);
+    return 0;
+}
+
+/**
+ * INK_MASTER: Is pen pressure sensitivity on?
+ *
+ * @return boolean
+ */
+static int applib_getPressureSensitivity(lua_State* L) {
+    Plugin* plugin = Plugin::getPluginFromLua(L);
+    lua_pushboolean(L, plugin->getControl()->getSettings()->isPressureSensitivity());
+    return 1;
+}
+
+/**
+ * INK_MASTER: Set an exact thickness (pt) for the current pen / highlighter / eraser
+ *
+ * Example: app.setToolThickness(1.4)
+ */
+static int applib_setToolThickness(lua_State* L) {
+    Plugin* plugin = Plugin::getPluginFromLua(L);
+    double t = luaL_checknumber(L, 1);
+    plugin->getControl()->getToolHandler()->setCustomThickness(t);
+    return 0;
+}
+
+/**
  * Helper function to handle a allowUndoRedoAction string parameter. allowUndoRedoAction can take the following values:
  * - "grouped": the elements get a single undo-redo-action
  * - "individual" each of the elements get an own undo-redo-action
@@ -3717,6 +3754,9 @@ static const luaL_Reg applib[] = {
         {"sidebarAction", applib_sidebarAction},  // Todo(gtk4) remove this deprecated function
         {"layerAction", applib_layerAction},      // Todo(gtk4) remove this deprecated function
         {"showFloatingToolbox", applib_showFloatingToolbox},
+        {"setPressureSensitivity", applib_setPressureSensitivity},  // INK_MASTER
+        {"getPressureSensitivity", applib_getPressureSensitivity},  // INK_MASTER
+        {"setToolThickness", applib_setToolThickness},              // INK_MASTER
         {"changeToolColor", applib_changeToolColor},
         {"getColorPalette", applib_getColorPalette},
         {"changeCurrentPageBackground", applib_changeCurrentPageBackground},

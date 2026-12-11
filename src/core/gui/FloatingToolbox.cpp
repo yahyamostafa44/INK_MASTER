@@ -17,7 +17,12 @@
 #include "ToolbarDefinitions.h"  // for ToolbarEntryDefintion
 
 
+static FloatingToolbox* inkMasterFloatingToolboxInstance = nullptr;
+
+auto FloatingToolbox::getInstance() -> FloatingToolbox* { return inkMasterFloatingToolboxInstance; }
+
 FloatingToolbox::FloatingToolbox(MainWindow* theMainWindow, GtkOverlay* overlay) {
+    inkMasterFloatingToolboxInstance = this;
     this->mainWindow = theMainWindow;
     this->floatingToolbox = theMainWindow->get("floatingToolbox");
     this->floatingToolboxX = 200;
@@ -34,7 +39,28 @@ FloatingToolbox::FloatingToolbox(MainWindow* theMainWindow, GtkOverlay* overlay)
 }
 
 
-FloatingToolbox::~FloatingToolbox() = default;
+FloatingToolbox::~FloatingToolbox() {
+    if (inkMasterFloatingToolboxInstance == this) {
+        inkMasterFloatingToolboxInstance = nullptr;
+    }
+}
+
+void FloatingToolbox::showNearWidget(GtkWidget* widget) {
+    GtkWidget* mainBox = this->mainWindow->get("mainBox");
+    gint x = 0, y = 0;
+    if (!gtk_widget_translate_coordinates(widget, mainBox, 0, 0, &x, &y)) {
+        this->show(200, 200);
+        return;
+    }
+    int w = gtk_widget_get_allocated_width(widget);
+    int h = gtk_widget_get_allocated_height(widget);
+    int mainH = gtk_widget_get_allocated_height(mainBox);
+    // Center horizontally on the button; open upwards if the button is in the lower half, else downwards
+    int cx = x + w / 2;
+    int cy = (y > mainH / 2) ? y - 170 : y + h + 170;
+    this->floatingToolboxState = recalcSize;
+    this->show(cx, cy);
+}
 
 
 void FloatingToolbox::show(int x, int y) {

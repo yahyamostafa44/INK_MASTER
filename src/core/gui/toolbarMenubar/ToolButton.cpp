@@ -9,6 +9,7 @@
 #include "util/GVariantTemplate.h"
 #include "util/GtkUtil.h"
 #include "util/gtk4_helper.h"
+#include "gui/FloatingToolbox.h"  // INK_MASTER: double-click opens pen menu
 #include "util/raii/GObjectSPtr.h"  // for WidgetSPtr
 
 
@@ -38,6 +39,20 @@ auto ToolButton::createItem(bool horizontal) -> xoj::util::WidgetSPtr {
     if (target) {
         gtk_actionable_set_action_target_value(GTK_ACTIONABLE(btn), target.get());
         xoj::util::gtk::setToggleButtonUnreleasable(GTK_TOGGLE_BUTTON(btn));
+    }
+
+    // INK_MASTER: double-click the pen / highlighter / eraser button to open the pen menu (floating toolbox)
+    if (id == "PEN" || id == "HIGHLIGHTER" || id == "ERASER") {
+        gtk_widget_add_events(btn, GDK_BUTTON_PRESS_MASK);
+        g_signal_connect(btn, "button-press-event", G_CALLBACK(+[](GtkWidget* w, GdkEventButton* ev, gpointer) -> gboolean {
+                             if (ev->type == GDK_2BUTTON_PRESS && ev->button == 1) {
+                                 if (auto* tb = FloatingToolbox::getInstance()) {
+                                     tb->showNearWidget(w);
+                                 }
+                             }
+                             return false;
+                         }),
+                         nullptr);
     }
 
     // For the sake of deprecated GtkToolbar, wrap the button in a GtkToolItem

@@ -198,6 +198,17 @@ public:
      */
     double getThickness() const;
 
+    /**
+     * INK_MASTER: Set an exact thickness (in pt) for the current size slot of the toolbar-selected tool.
+     * Used by the pen menu's thickness slider. Persisted in the settings.
+     */
+    void setCustomThickness(double thickness);
+
+    /**
+     * INK_MASTER: Thickness of the toolbar-selected tool's current size slot (0 if the tool has no size)
+     */
+    double getToolbarThickness() const;
+
     void setLineStyle(const LineStyle& style);
 
     ToolSize getPenSize() const;

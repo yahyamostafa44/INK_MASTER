@@ -325,6 +325,23 @@ void ToolHandler::setSize(ToolSize size) {
     this->stateChangeListener->toolSizeChanged();
 }
 
+void ToolHandler::setCustomThickness(double thickness) {
+    Tool* tool = this->toolbarSelectedTool;
+    if (tool == nullptr || !tool->thickness) {
+        return;
+    }
+    tool->thickness.value()[tool->getSize()] = std::clamp(thickness, 0.05, 60.0);
+    this->stateChangeListener->toolSizeChanged();
+}
+
+auto ToolHandler::getToolbarThickness() const -> double {
+    Tool* tool = this->toolbarSelectedTool;
+    if (tool == nullptr || !tool->thickness) {
+        return 0;
+    }
+    return tool->thickness.value()[tool->getSize()];
+}
+
 void ToolHandler::setButtonSize(ToolSize size, Button button) {
     ToolSize clippedSize = std::clamp(size, TOOL_SIZE_VERY_FINE, TOOL_SIZE_VERY_THICK);
     if (clippedSize != size)
@@ -459,6 +476,13 @@ void ToolHandler::saveSettings() const {
             }
 
             st.setString("size", value);
+
+            // INK_MASTER: remember custom thicknesses set with the pen menu slider
+            if (tool->thickness) {
+                for (int i = 0; i < Tool::toolSizes; i++) {
+                    st.setDouble("thickness" + std::to_string(i), tool->thickness.value()[i]);
+                }
+            }
         }
 
         if (tool->hasCapability(TOOL_CAP_FILL)) {
@@ -535,6 +559,16 @@ void ToolHandler::loadSettings() {
                     tool->setSize(TOOL_SIZE_VERY_THICK);
                 } else {
                     g_warning("Settings::Unknown tool size: %s\n", value.c_str());
+                }
+            }
+
+            // INK_MASTER: restore custom thicknesses
+            if (tool->hasCapability(TOOL_CAP_SIZE) && tool->thickness) {
+                for (int i = 0; i < Tool::toolSizes; i++) {
+                    double d = 0;
+                    if (st.getDouble("thickness" + std::to_string(i), d) && d > 0) {
+                        tool->thickness.value()[i] = d;
+                    }
                 }
             }
 

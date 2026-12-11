@@ -48,6 +48,12 @@
 #include "config-dev.h"          // for TOOLBAR_CONFIG
 #include "filesystem.h"          // for path, exists
 
+#ifdef _WIN32
+#include <algorithm>  // for clamp
+#include <windows.h>  // for MSG, WM_HSCROLL (INK_MASTER: ALPS touchpad sideways scrolling)
+#undef ERROR
+#endif
+
 #ifdef __APPLE__
 // the following header file contains a definition of struct Point that conflicts with model/Point.h
 #define Point Point_CF
@@ -290,6 +296,51 @@ void MainWindow::updateColorscheme() {
                                       this);
 }
 
+#ifdef _WIN32
+/*
+ * INK_MASTER: Some touchpad drivers (e.g. ALPS / "Dell Touchpad") send old-style WM_HSCROLL messages for
+ * two-finger sideways scrolling instead of WM_MOUSEHWHEEL. GTK ignores WM_HSCROLL, so we translate it here
+ * into a horizontal scroll of the main page view.
+ */
+static GdkFilterReturn inkMasterHScrollFilter(GdkXEvent* xevent, GdkEvent* /*event*/, gpointer data) {
+    auto* msg = static_cast<MSG*>(xevent);
+    if (msg == nullptr || (msg->message != WM_HSCROLL && msg->message != WM_VSCROLL)) {
+        return GDK_FILTER_CONTINUE;
+    }
+    auto* scrolled = GTK_SCROLLED_WINDOW(data);
+    bool horizontal = msg->message == WM_HSCROLL;
+    GtkAdjustment* adj = horizontal ? gtk_scrolled_window_get_hadjustment(scrolled) :
+                                      gtk_scrolled_window_get_vadjustment(scrolled);
+    if (adj == nullptr) {
+        return GDK_FILTER_CONTINUE;
+    }
+    double pageSize = gtk_adjustment_get_page_size(adj);
+    double step = std::max(40.0, pageSize * 0.06);
+    double page = std::max(step, pageSize * 0.8);
+    double value = gtk_adjustment_get_value(adj);
+    switch (LOWORD(msg->wParam)) {
+        case SB_LINELEFT:  // == SB_LINEUP
+            value -= step;
+            break;
+        case SB_LINERIGHT:  // == SB_LINEDOWN
+            value += step;
+            break;
+        case SB_PAGELEFT:
+            value -= page;
+            break;
+        case SB_PAGERIGHT:
+            value += page;
+            break;
+        default:
+            return GDK_FILTER_REMOVE;  // thumb tracking, end-scroll, ... nothing to do
+    }
+    double lower = gtk_adjustment_get_lower(adj);
+    double upper = std::max(lower, gtk_adjustment_get_upper(adj) - pageSize);
+    gtk_adjustment_set_value(adj, std::clamp(value, lower, upper));
+    return GDK_FILTER_REMOVE;
+}
+#endif
+
 void MainWindow::initXournalWidget() {
     winXournal = gtk_scrolled_window_new();
 
@@ -309,6 +360,11 @@ void MainWindow::initXournalWidget() {
     gtk_widget_show_all(winXournal);
 
     scrollHandling->init(this->xournal->getWidget(), this->xournal->getLayout());
+
+#ifdef _WIN32
+    // INK_MASTER: catch WM_HSCROLL/WM_VSCROLL from legacy touchpad drivers (for every GDK window)
+    gdk_window_add_filter(nullptr, inkMasterHScrollFilter, winXournal);
+#endif
 }
 
 void MainWindow::setGtkTouchscreenScrollingForDeviceMapping() {
@@ -666,6 +722,16 @@ void MainWindow::loadToolbar(ToolbarData* d) {
     for (size_t i = 0; i < TOOLBAR_DEFINITIONS_LEN; i++) {
         this->toolbar->load(d, this->toolbarWidgets[i].get(), TOOLBAR_DEFINITIONS[i].propName,
                             TOOLBAR_DEFINITIONS[i].horizontal);
+    }
+
+    // INK_MASTER: only draw the floating "pill" style on the bottom toolbar when it actually has items
+    if (GtkWidget* bottom = get("tbBottom1")) {
+        GtkStyleContext* ctx = gtk_widget_get_style_context(bottom);
+        if (gtk_toolbar_get_n_items(GTK_TOOLBAR(bottom)) > 0) {
+            gtk_style_context_add_class(ctx, "ink-floating");
+        } else {
+            gtk_style_context_remove_class(ctx, "ink-floating");
+        }
     }
 
     this->floatingToolbox->flagRecalculateSizeRequired();

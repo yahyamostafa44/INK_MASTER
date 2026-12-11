@@ -40,6 +40,7 @@
 #include "ToolPageSpinner.h"             // for ToolPageSpinner
 #include "ToolPdfCombocontrol.h"         // for ToolPdfCombocontrol
 #include "ToolSelectCombocontrol.h"      // for ToolSelectComboc...
+#include "PenPanelToolItem.h"  // INK_MASTER pen menu
 #include "ToolZoomSlider.h"              // for ToolZoomSlider
 #include "TooltipToolButton.h"           // for TooltipToolButton
 #include "config-dev.h"                  // for TOOLBAR_CONFIG
@@ -469,6 +470,9 @@ void ToolMenuHandler::initToolItems() {
     toolPageSpinner = &emplaceItem<ToolPageSpinner>("PAGE_SPIN", iconNameHelper, control->getScrollHandler());
 
     emplaceItem<ToolZoomSlider>("ZOOM_SLIDER", zoom, iconNameHelper, *control->getActionDatabase());
+
+    // INK_MASTER: pen menu (size slider, stroke preview, pressure switch)
+    emplaceItem<PenPanelToolItem>("PEN_PANEL", control, iconName("tool-pencil"));
 
     emplaceItem<ToolPageLayer>("LAYER", control->getLayerController(), iconNameHelper);
 

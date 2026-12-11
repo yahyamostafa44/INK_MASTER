@@ -213,3 +213,140 @@ label.setting-touch-indicator {
 label.setting-touch-indicator.pressed {
     background: radial-gradient(circle at center, red 0%, red 20%, alpha(red, .1) 60%, alpha(red, 0.) 100%);
 }
+
+
+/* =====================================================================
+ * INK_MASTER look & feel
+ * Teal accent (like Inkodo), rounded controls, floating bottom bar,
+ * dark rounded pen menu. Works in light and dark mode.
+ * ===================================================================== */
+
+/* ---- toolbar buttons: rounded, soft hover, teal "selected" state ---- */
+toolbar button {
+    border-radius: 9px;
+    border: none;
+    background-image: none;
+    box-shadow: none;
+    padding: 5px;
+    margin: 1px;
+    transition: background-color 120ms ease;
+}
+toolbar button:hover {
+    background-color: alpha(#808080, 0.18);
+}
+toolbar button:checked,
+toolbar button:active {
+    background-color: alpha(#34c7a5, 0.28);
+    box-shadow: inset 0 -2px 0 #34c7a5;
+}
+
+/* ---- floating bottom bar (the "pill" over the page) ---- */
+#tbBottom1.ink-floating {
+    background-color: alpha(#f4f4f6, 0.94);
+    border: 1px solid alpha(#000000, 0.08);
+    border-radius: 18px;
+    padding: 4px 14px;
+    box-shadow: 0 6px 18px alpha(#000000, 0.28);
+    margin: 0 8px 8px 8px; /* keep the shadow from being clipped */
+}
+window.darkMode #tbBottom1.ink-floating {
+    background-color: alpha(#2f2f33, 0.94);
+    border: 1px solid alpha(#ffffff, 0.08);
+    box-shadow: 0 6px 20px alpha(#000000, 0.6);
+}
+
+/* ---- floating toolbox = pen menu ---- */
+#floatingToolbox > box {
+    border-radius: 18px;
+    padding: 6px;
+    box-shadow: 0 10px 30px alpha(#000000, 0.35);
+}
+window.darkMode #floatingToolbox > box {
+    background-color: #2b2b2e;
+    border: 1px solid alpha(#ffffff, 0.08);
+}
+#floatingToolbox button {
+    border-radius: 50%;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 4px;
+    margin: 2px 3px;
+}
+#floatingToolbox button:checked {
+    border-color: #34c7a5;
+    box-shadow: 0 0 0 2px #34c7a5;
+    background-color: alpha(#34c7a5, 0.18);
+}
+
+/* pen panel inside the menu */
+.ink-pen-panel .ink-pen-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+.ink-pen-panel .ink-pen-caption,
+.ink-pen-panel .ink-pen-value {
+    opacity: 0.75;
+    font-size: 12px;
+}
+.ink-pen-panel scale trough {
+    min-height: 4px;
+    border-radius: 4px;
+    background-color: alpha(#8e8e93, 0.45);
+    border: none;
+}
+.ink-pen-panel scale highlight {
+    background-color: #34c7a5;
+    border-radius: 4px;
+    border: none;
+}
+.ink-pen-panel scale slider {
+    min-width: 18px;
+    min-height: 18px;
+    border-radius: 50%;
+    background-color: #34c7a5;
+    background-image: none;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px alpha(#000000, 0.4);
+}
+.ink-pen-panel check:checked {
+    background-color: #34c7a5;
+    border-color: #34c7a5;
+}
+
+/* ---- slimmer, modern scrollbars ---- */
+scrollbar slider {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: 6px;
+    background-color: alpha(#8e8e93, 0.55);
+    border: none;
+}
+scrollbar slider:hover {
+    background-color: alpha(#8e8e93, 0.8);
+}
+scrollbar {
+    background-color: transparent;
+    border: none;
+}
+
+/* ---- sidebar page previews: rounded with soft shadow ---- */
+#sidebarContents {
+    background-color: transparent;
+}
+
+/* pen menu text: always readable on the menu background */
+#floatingToolbox .ink-pen-panel label,
+#floatingToolbox .ink-pen-panel checkbutton label {
+    color: #1c1c1e;
+}
+window.darkMode #floatingToolbox .ink-pen-panel label,
+window.darkMode #floatingToolbox .ink-pen-panel checkbutton label {
+    color: #f2f2f7;
+}
+#floatingToolbox > box {
+    background-color: #ffffff;
+}
+window.darkMode #floatingToolbox > box {
+    background-color: #2b2b2e;
+}
