@@ -11,6 +11,10 @@
 
 #pragma once
 
+#include <vector>
+
+#include <gtk/gtk.h>
+
 #include "gui/inputdevices/InputEvents.h"  // for InputEvent
 #include "util/Point.h"
 
@@ -77,6 +81,23 @@ protected:
     guint32 lastActionEndTimeStamp = 0U;
     guint32 lastActionStartTimeStamp = 0U;
     xoj::util::Point<double> sequenceStartPosition;
+
+    // INK_MASTER: drag the pen on the grey area outside the pages to scroll (iPhone-like, with momentum)
+    bool outsidePan = false;
+    bool outsidePanMoved = false;
+    xoj::util::Point<double> outsidePanLast{0., 0.};
+    struct PanSample {
+        guint32 t;
+        double dx, dy;
+    };
+    std::vector<PanSample> panSamples;
+    double momentumVx = 0, momentumVy = 0;  // px per ms
+    gint64 momentumLastUs = 0;
+    guint momentumTickId = 0;
+    GtkWidget* momentumWidget = nullptr;
+    void stopMomentum();
+    void startMomentum(double vx, double vy);
+    static gboolean momentumTick(GtkWidget* w, GdkFrameClock* clock, gpointer self);
 
 public:
     explicit PenInputHandler(InputContext* inputContext);

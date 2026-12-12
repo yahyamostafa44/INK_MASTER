@@ -40,7 +40,52 @@
 
 PenInputHandler::PenInputHandler(InputContext* inputContext): AbstractInputHandler(inputContext) {}
 
-PenInputHandler::~PenInputHandler() = default;
+PenInputHandler::~PenInputHandler() { stopMomentum(); }
+
+// ---------------- INK_MASTER outside-page scrolling ----------------
+void PenInputHandler::stopMomentum() {
+    if (this->momentumTickId && this->momentumWidget) {
+        gtk_widget_remove_tick_callback(this->momentumWidget, this->momentumTickId);
+    }
+    this->momentumTickId = 0;
+    this->momentumVx = this->momentumVy = 0;
+}
+
+void PenInputHandler::startMomentum(double vx, double vy) {
+    stopMomentum();
+    this->momentumVx = vx;
+    this->momentumVy = vy;
+    this->momentumLastUs = 0;
+    this->momentumWidget = this->inputContext->getView()->getWidget();
+    this->momentumTickId = gtk_widget_add_tick_callback(this->momentumWidget, &PenInputHandler::momentumTick, this, nullptr);
+}
+
+gboolean PenInputHandler::momentumTick(GtkWidget*, GdkFrameClock* clock, gpointer data) {
+    auto* self = static_cast<PenInputHandler*>(data);
+    gint64 now = gdk_frame_clock_get_frame_time(clock);
+    if (self->momentumLastUs == 0) {
+        self->momentumLastUs = now;
+        return G_SOURCE_CONTINUE;
+    }
+    double dt = static_cast<double>(now - self->momentumLastUs) / 1000.0;  // ms
+    self->momentumLastUs = now;
+    if (dt <= 0) {
+        return G_SOURCE_CONTINUE;
+    }
+    dt = std::min(dt, 50.0);
+    self->inputContext->getXournal()->layout->scrollRelative(self->momentumVx * dt, self->momentumVy * dt);
+    // iOS-like deceleration (time constant ~325 ms)
+    double decay = std::exp(-dt / 325.0);
+    self->momentumVx *= decay;
+    self->momentumVy *= decay;
+    if (std::hypot(self->momentumVx, self->momentumVy) < 0.02) {
+        self->momentumTickId = 0;
+        self->momentumVx = self->momentumVy = 0;
+        return G_SOURCE_REMOVE;
+    }
+    return G_SOURCE_CONTINUE;
+}
+
 
 void PenInputHandler::updateLastEvent(InputEvent const& event) {
     if (!event) {
@@ -93,6 +138,21 @@ auto PenInputHandler::actionStart(InputEvent const& event) -> bool {
     // Change the tool depending on the key
     if (!changeTool(event))
         return false;
+
+    // INK_MASTER: any new touch stops a running fling
+    stopMomentum();
+
+    // INK_MASTER: pen put down on the grey area (not on a page) -> scroll like a phone
+    if (!currentPage && this->inputContext->getToolHandler()->getToolType() != TOOL_HAND &&
+        (event.deviceClass == INPUT_DEVICE_PEN || event.deviceClass == INPUT_DEVICE_ERASER)) {
+        this->outsidePan = true;
+        this->outsidePanMoved = false;
+        this->outsidePanLast = event.absolute;
+        this->panSamples.clear();
+        this->inputRunning = true;
+        this->sequenceStartPage = nullptr;
+        return true;
+    }
 
     // Used for pressure inference
     this->lastPressure = 0.0;
@@ -263,6 +323,23 @@ bool PenInputHandler::isCurrentTapSelection(InputEvent const& event) const {
 }
 
 auto PenInputHandler::actionMotion(InputEvent const& event) -> bool {
+    if (this->outsidePan) {
+        double dx = this->outsidePanLast.x - event.absolute.x;
+        double dy = this->outsidePanLast.y - event.absolute.y;
+        this->outsidePanLast = event.absolute;
+        if (std::hypot(event.absolute.x - this->sequenceStartPosition.x,
+                       event.absolute.y - this->sequenceStartPosition.y) > 6) {
+            this->outsidePanMoved = true;
+        }
+        if (dx != 0 || dy != 0) {
+            this->inputContext->getXournal()->layout->scrollRelative(dx, dy);
+            this->panSamples.push_back({event.timestamp, dx, dy});
+            while (!this->panSamples.empty() && event.timestamp - this->panSamples.front().t > 100) {
+                this->panSamples.erase(this->panSamples.begin());
+            }
+        }
+        return true;
+    }
     /*
      * Workaround for misbehaving devices where Enter events are not published every time
      * This is required to disable outside scrolling again
@@ -401,6 +478,39 @@ auto PenInputHandler::actionMotion(InputEvent const& event) -> bool {
 }
 
 auto PenInputHandler::actionEnd(InputEvent const& event) -> bool {
+    if (this->outsidePan) {
+        this->outsidePan = false;
+        this->inputRunning = false;
+        this->lastActionEndTimeStamp = event.timestamp;
+        if (!this->outsidePanMoved) {
+            // a simple tap on the grey area: cancel the selection, like before
+            if (this->inputContext->getXournal()->selection) {
+                this->inputContext->getView()->clearSelection();
+            }
+            return true;
+        }
+        // fling: velocity of the last ~100 ms (ignore if the pen rested before lifting)
+        double sx = 0, sy = 0;
+        guint32 t0 = event.timestamp, t1 = 0;
+        for (auto& p: this->panSamples) {
+            if (event.timestamp - p.t <= 100) {
+                sx += p.dx;
+                sy += p.dy;
+                t0 = std::min(t0, p.t);
+                t1 = std::max(t1, p.t);
+            }
+        }
+        this->panSamples.clear();
+        double span = std::max(16.0, static_cast<double>(event.timestamp - t0));
+        if (t1 != 0 && event.timestamp - t1 < 60) {
+            double vx = sx / span, vy = sy / span;
+            if (std::hypot(vx, vy) > 0.25) {
+                startMomentum(vx, vy);
+            }
+        }
+        return true;
+    }
+
     GtkXournal* xournal = inputContext->getXournal();
     XournalppCursor* cursor = xournal->view->getCursor();
     ToolHandler* toolHandler = inputContext->getToolHandler();
