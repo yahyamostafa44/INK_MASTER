@@ -439,7 +439,6 @@
     <item>
      <attribute name="label" translatable="yes">New Page _After</attribute>
      <attribute name="action">win.new-page-after</attribute>
-     <attribute name="accel">&lt;Ctrl&gt;d</attribute>
     </item>
     <item>
      <attribute name="label" translatable="yes">New Page at _End</attribute>
