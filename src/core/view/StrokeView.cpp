@@ -106,6 +106,23 @@ void StrokeView::draw(const Context& ctx) const {
     }
 
     /**
+     * INK_MASTER: translucent highlighter in a PDF. Some PDF viewers (e.g. iOS) draw a translucent stroke piece by
+     * piece, which darkens the overlaps and looks blotchy. Painting the stroke opaque into a transparency group and
+     * compositing the group once with the highlighter opacity gives the same result as in the app, everywhere.
+     */
+    const bool pdfHighlighter = highlighter && !noColor && !useMask &&
+                                cairo_surface_get_type(cairo_get_target(cr)) == CAIRO_SURFACE_TYPE_PDF;
+    if (pdfHighlighter) {
+        const double pad = s->getWidth() + 2.0;
+        auto bb = s->boundingRect();
+        cairo_rectangle(cr, bb.x - pad, bb.y - pad, bb.width + 2 * pad, bb.height + 2 * pad);
+        cairo_clip(cr);
+        cairo_push_group(cr);
+        cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP[s->getStrokeCapStyle()]);
+    }
+
+    /**
      * Picking the colors and alpha values, and the operator
      */
     if (noColor) {
@@ -118,8 +135,13 @@ void StrokeView::draw(const Context& ctx) const {
         /**
          * Highlighter without filling.
          */
-        Util::cairo_set_source_rgbi(cr, s->getColor(), OPACITY_HIGHLIGHTER);
-        cairo_set_operator(cr, CAIRO_OPERATOR_MULTIPLY);
+        if (pdfHighlighter) {
+            Util::cairo_set_source_rgbi(cr, s->getColor());
+            cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+        } else {
+            Util::cairo_set_source_rgbi(cr, s->getColor(), OPACITY_HIGHLIGHTER);
+            cairo_set_operator(cr, CAIRO_OPERATOR_MULTIPLY);
+        }
     } else {
         /**
          * Normal pen
@@ -136,6 +158,12 @@ void StrokeView::draw(const Context& ctx) const {
         StrokeViewHelper::drawWithPressure(cr, s->getPointVector(), s->getLineStyle());
     } else {
         StrokeViewHelper::drawNoPressure(cr, s->getPointVector(), s->getWidth(), s->getLineStyle());
+    }
+
+    if (pdfHighlighter) {
+        cairo_pop_group_to_source(cr);
+        cairo_set_operator(cr, CAIRO_OPERATOR_MULTIPLY);
+        cairo_paint_with_alpha(cr, OPACITY_HIGHLIGHTER);
     }
 
     if (useMask) {
